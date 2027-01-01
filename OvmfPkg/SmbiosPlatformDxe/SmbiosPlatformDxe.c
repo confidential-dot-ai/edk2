@@ -9,6 +9,7 @@
 **/
 
 #include <IndustryStandard/SmBios.h>          // SMBIOS_TABLE_TYPE0
+#include <ConfidentialComputingGuestAttr.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>                 // ASSERT_EFI_ERROR()
@@ -77,7 +78,27 @@ SmbiosTableLength (
 }
 
 /**
-  Install all structures from the given SMBIOS structures block
+  Report whether SmbiosTable holds OEM strings (type 11) in an SEV-SNP guest.
+
+  @param  SmbiosTable   SMBIOS pointer.
+
+**/
+STATIC
+BOOLEAN
+IsSevSnpOemStrings (
+  IN SMBIOS_STRUCTURE_POINTER  SmbiosTable
+  )
+{
+  UINT64  CcGuestAttr;
+
+  CcGuestAttr = PcdGet64 (PcdConfidentialComputingGuestAttr);
+  return (SmbiosTable.Hdr->Type == SMBIOS_TYPE_OEM_STRINGS) &&
+         ((CcGuestAttr & CCAttrTypeMask) == CCAttrAmdSevSnp);
+}
+
+/**
+  Install all structures from the given SMBIOS structures block, except OEM
+  strings in an SEV-SNP guest
 
   @param  TableAddress         SMBIOS tables starting address
 
@@ -113,17 +134,19 @@ InstallAllStructures (
   NeedSmbiosType0 = TRUE;
 
   while (SmbiosTable.Hdr->Type != 127) {
-    //
-    // Log the SMBIOS data for this structure
-    //
-    SmbiosHandle = SmbiosTable.Hdr->Handle;
-    Status       = Smbios->Add (
-                             Smbios,
-                             NULL,
-                             &SmbiosHandle,
-                             (EFI_SMBIOS_TABLE_HEADER *)SmbiosTable.Raw
-                             );
-    ASSERT_EFI_ERROR (Status);
+    if (!IsSevSnpOemStrings (SmbiosTable)) {
+      //
+      // Log the SMBIOS data for this structure
+      //
+      SmbiosHandle = SmbiosTable.Hdr->Handle;
+      Status       = Smbios->Add (
+                               Smbios,
+                               NULL,
+                               &SmbiosHandle,
+                               (EFI_SMBIOS_TABLE_HEADER *)SmbiosTable.Raw
+                               );
+      ASSERT_EFI_ERROR (Status);
+    }
 
     if (SmbiosTable.Hdr->Type == 0) {
       NeedSmbiosType0 = FALSE;
