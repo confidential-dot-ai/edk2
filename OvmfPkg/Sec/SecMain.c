@@ -900,6 +900,8 @@ SecCoreStartupWithStack (
     AsmEnableCache ();
   }
 
+  SevSnpRequireAmdHypervisorCpuid ();
+
  #if defined (TDX_GUEST_SUPPORTED)
   if (CcProbe () == CcGuestTypeIntelTdx) {
     //

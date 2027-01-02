@@ -16,6 +16,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Register/Amd/Ghcb.h>
 #include <Register/Amd/Msr.h>
+#include <Register/Intel/Cpuid.h>
 
 #include "AmdSev.h"
 
@@ -302,6 +303,47 @@ SecValidateSystemRam (
     End   = (EFI_PHYSICAL_ADDRESS)(UINTN)PcdGet32 (PcdOvmfSecValidatedEnd);
 
     MemEncryptSevSnpPreValidateSystemRam (Start, EFI_SIZE_TO_PAGES ((UINTN)(End - Start)));
+  }
+}
+
+/**
+  Report whether CPUID describes an AMD CPU under a hypervisor: leaf 0 reads
+  AuthenticAMD with a maximum basic leaf of at least 1, and leaf 1 ECX[31]
+  (hypervisor present) is set.
+
+**/
+STATIC
+BOOLEAN
+CpuidReportsAmdHypervisor (
+  VOID
+  )
+{
+  UINT32                  MaxLeaf;
+  CPUID_VERSION_INFO_ECX  Ecx;
+
+  AsmCpuid (CPUID_SIGNATURE, &MaxLeaf, NULL, NULL, NULL);
+  AsmCpuid (CPUID_VERSION_INFO, NULL, NULL, &Ecx.Uint32, NULL);
+  return (MaxLeaf >= CPUID_VERSION_INFO) &&
+         StandardSignatureIsAuthenticAMD () &&
+         (Ecx.Bits.ParaVirtualized != 0);
+}
+
+/**
+  Terminate an SEV-SNP guest whose CPUID page does not describe an AMD CPU
+  under a hypervisor.
+
+**/
+VOID
+SevSnpRequireAmdHypervisorCpuid (
+  VOID
+  )
+{
+  if (!IsSevGuest () || !SevSnpIsEnabled ()) {
+    return;
+  }
+
+  if (!CpuidReportsAmdHypervisor ()) {
+    SevEsProtocolFailure (GHCB_TERMINATE_GHCB_GENERAL);
   }
 }
 

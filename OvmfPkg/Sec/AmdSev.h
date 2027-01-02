@@ -79,6 +79,17 @@ SecValidateSystemRam (
   );
 
 /**
+  Terminate an SEV-SNP guest whose CPUID page does not describe an AMD CPU
+  under a hypervisor: leaf 0 must read AuthenticAMD with a maximum basic leaf
+  of at least 1, and leaf 1 ECX[31] (hypervisor present) must be set.
+
+**/
+VOID
+SevSnpRequireAmdHypervisorCpuid (
+  VOID
+  );
+
+/**
   Determine if SEV-SNP is active.
 
   @retval TRUE   SEV-SNP is enabled
